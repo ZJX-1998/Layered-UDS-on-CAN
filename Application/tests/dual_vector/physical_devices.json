@@ -1,0 +1,12 @@
+﻿[
+    {
+        "Name": "Adapter_A",
+        "Backend": "Vector",
+        "Serial": "123001"
+    },
+    {
+        "Name": "Adapter_B",
+        "Backend": "Vector",
+        "Serial": "123002"
+    }
+]

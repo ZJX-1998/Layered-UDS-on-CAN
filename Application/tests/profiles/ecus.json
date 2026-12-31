@@ -1,0 +1,85 @@
+﻿{
+    "Defaults": {
+        "PduCapacity": 65536,
+        "Uds": {
+            "KeepAlive": 0,
+            "P2": 100,
+            "P2Star": 5100,
+            "P6": 1000,
+            "P6Star": 6000,
+            "P3Phys": 100,
+            "P3Func": 100,
+            "S3Client": 200,
+            "S3Server": 5000,
+            "DeltaP2": 50,
+            "DeltaP2Star": 100,
+            "DeltaP6": 950,
+            "DeltaP6Star": 1000,
+            "TxTimeout": 10000,
+            "RequestTimeout": 60000,
+            "MaxPending": 0,
+            "TimingMode": 1,
+            "ResponseMode": 0
+        },
+        "Tp": {
+            "NAs": 1000,
+            "NAr": 1000,
+            "NBs": 1000,
+            "NBr": 100,
+            "NCs": 1000,
+            "NCr": 1000,
+            "SubmitTimeout": 0,
+            "FunctionalNAs": 0,
+            "BS": 8,
+            "STmin": 0,
+            "WftMax": 0,
+            "Padding": 0
+        }
+    },
+    "Clients": [
+        {
+            "Name": "BCM",
+            "PhysicalChannel": "Vector1",
+            "Tx": "0x7C1",
+            "Rx": "0x7C2",
+            "Functional": "0x7DF",
+            "Uds": {
+                "KeepAlive": 0
+            },
+            "Tp": {}
+        },
+        {
+            "Name": "ABS",
+            "PhysicalChannel": "Vector1",
+            "Tx": "0x18DA0BF9",
+            "Rx": "0x18DAF90B",
+            "Functional": "0x18DBFFF9",
+            "Uds": {
+                "KeepAlive": 0
+            },
+            "Tp": {}
+        },
+        {
+            "Name": "TBOX",
+            "PhysicalChannel": "Vector2",
+            "Tx": "0x7C3",
+            "Rx": "0x7C4",
+            "Functional": "0x7DF",
+            "Uds": {
+                "KeepAlive": 0
+            },
+            "Tp": {}
+        },
+        {
+            "Name": "ICM",
+            "PhysicalChannel": "Vector3",
+            "Tx": "0x7C5",
+            "Rx": "0x7C6",
+            "Functional": "0x7DF",
+            "Uds": {
+                "KeepAlive": 0
+            },
+            "Tp": {}
+        }
+    ]
+}

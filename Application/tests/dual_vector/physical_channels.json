@@ -1,0 +1,16 @@
+﻿[
+    {
+        "Name": "First",
+        "PhysicalDevice": "Adapter_A",
+        "DeviceLabel": "Mock Vector",
+        "ChannelLabel": "CAN 1",
+        "Bitrate": 500000
+    },
+    {
+        "Name": "Second",
+        "PhysicalDevice": "Adapter_B",
+        "DeviceLabel": "Mock Vector",
+        "ChannelLabel": "CAN 1",
+        "Bitrate": 500000
+    }
+]

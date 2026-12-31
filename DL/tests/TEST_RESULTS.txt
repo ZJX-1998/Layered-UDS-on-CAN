@@ -1,0 +1,56 @@
+UDS Data Link V2 — verification report
+Environment: Linux GCC 14; vendor SDK mocked; on-target Windows/CAN hardware not tested.
+Release-style: -std=c11 -O2 -Wall -Wextra -Werror -pthread
+Sanitizers: ASan + UBSan; LSAN disabled (host environment limitation).
+Real TP integration: ISO_TP V9.1 shared library, TP ABI 10, frame ABI 76; copied public header matches byte-for-byte.
+Production Windows CMake and runtime DLL loading paths not executed in this environment.
+
+--- Normal test pass ---
+PASS Peak common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS Peak mismatch/missing confirmation or legacy failure handling
+PASS CAN FD 64-byte extended frame
+PASS ABI, enumeration, classic/FD exact timing
+PASS strict Echo matching, deadline, busy, invalid frames, lifecycle
+PASS FD 64-byte extended frame and independent physical buses
+PASS missing Echo locks fault; no false successful confirmation
+PASS mismatched Echo rejected
+PASS queue overrun fails outstanding request
+PASS stop with outstanding frame, exactly one failure, no restart
+PASS bus-off fails outstanding request
+PASS TP admission fault propagated
+PASS actual V9.1 TP + mock Peak DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS actual V9.1 TP + mock Peak DL: CAN FD 8192/4096/503/317 bytes bidirectional + functional SF
+PASS Vector common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS Vector mismatch/missing confirmation or legacy failure handling
+PASS CAN FD 64-byte extended frame
+PASS actual V9.1 TP + mock Vector DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS actual V9.1 TP + mock Vector DL: CAN FD 8192/4096/503/317 bytes bidirectional + functional SF
+PASS ControlCAN common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS ControlCAN mismatch/missing confirmation or legacy failure handling
+PASS actual V9.1 TP + mock ControlCAN DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS identical 17 exported symbols; no TP imports
+
+--- ASan/UBSan pass ---
+PASS Peak common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS Peak mismatch/missing confirmation or legacy failure handling
+PASS CAN FD 64-byte extended frame
+PASS ABI, enumeration, classic/FD exact timing
+PASS strict Echo matching, deadline, busy, invalid frames, lifecycle
+PASS FD 64-byte extended frame and independent physical buses
+PASS missing Echo locks fault; no false successful confirmation
+PASS mismatched Echo rejected
+PASS queue overrun fails outstanding request
+PASS stop with outstanding frame, exactly one failure, no restart
+PASS bus-off fails outstanding request
+PASS TP admission fault propagated
+PASS actual V9.1 TP + mock Peak DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS actual V9.1 TP + mock Peak DL: CAN FD 8192/4096/503/317 bytes bidirectional + functional SF
+PASS Vector common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS Vector mismatch/missing confirmation or legacy failure handling
+PASS CAN FD 64-byte extended frame
+PASS actual V9.1 TP + mock Vector DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS actual V9.1 TP + mock Vector DL: CAN FD 8192/4096/503/317 bytes bidirectional + functional SF
+PASS ControlCAN common lifecycle, enumeration, two physical channels, multiple links, TX policies
+PASS ControlCAN mismatch/missing confirmation or legacy failure handling
+PASS actual V9.1 TP + mock ControlCAN DL: Classic CAN 8192/4096/503/317 bytes bidirectional + functional SF
+PASS identical 17 exported symbols; no TP imports

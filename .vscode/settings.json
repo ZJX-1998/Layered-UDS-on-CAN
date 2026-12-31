@@ -1,0 +1,24 @@
+{
+    "powershell.powerShellAdditionalExePaths": {
+        "Windows PowerShell x86 (UDS)": "C:/Windows/SysWOW64/WindowsPowerShell/v1.0/powershell.exe"
+    },
+    "powershell.powerShellDefaultVersion": "Windows PowerShell x86 (UDS)",
+    "cmake.useCMakePresets": "always",
+    "cmake.sourceDirectory": "${workspaceFolder}",
+    "terminal.integrated.profiles.windows": {
+        "Windows PowerShell x86 (UDS)": {
+            "path": "${env:WINDIR}\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe"
+        }
+    },
+    "terminal.integrated.defaultProfile.windows": "Windows PowerShell x86 (UDS)",
+    "[powershell]": {
+        "files.encoding": "utf8bom"
+    },
+    "[c]": {
+        "files.encoding": "utf8bom"
+    },
+    "[csharp]": {
+        "files.encoding": "utf8bom"
+    },
+    "commentTranslate.source": "Google"
+}

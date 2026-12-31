@@ -1,0 +1,23 @@
+﻿[
+    {
+        "Name": "Vector1",
+        "PhysicalDevice": "Vector_A",
+        "DeviceLabel": "Virtual Channel 1",
+        "ChannelLabel": "CAN 1",
+        "Bitrate": 500000
+    },
+    {
+        "Name": "Vector2",
+        "PhysicalDevice": "Vector_B",
+        "DeviceLabel": "Virtual Channel 1",
+        "ChannelLabel": "CAN 1",
+        "Bitrate": 500000
+    },
+    {
+        "Name": "Vector3",
+        "PhysicalDevice": "Vector_C",
+        "DeviceLabel": "Virtual Channel 1",
+        "ChannelLabel": "CAN 1",
+        "Bitrate": 500000
+    }
+]

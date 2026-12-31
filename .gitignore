@@ -1,0 +1,9 @@
+**/build*/
+**/export/x86/
+**/export/x64/
+**/export/arm64/
+Application/logs/*
+Application/firmware/*
+CMakeUserPresets.json
+.vs/
+*.user

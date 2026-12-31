@@ -1,0 +1,11 @@
+﻿set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples/$<CONFIG>")
+add_executable(tp_example tp_example.c)
+target_link_libraries(tp_example PRIVATE ISO_TP)
+
+if(TARGET ISO_TP_stage_examples)
+    add_dependencies(tp_example ISO_TP_stage_examples)
+endif()
+if(BUILD_TESTING)
+    add_test(NAME tp_example_smoke COMMAND tp_example)
+    set_tests_properties(tp_example_smoke PROPERTIES TIMEOUT 30)
+endif()

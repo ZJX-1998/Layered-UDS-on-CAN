@@ -1,0 +1,17 @@
+﻿[
+    {
+        "Name": "Vector_A",
+        "Backend": "Vector",
+        "Serial": "100"
+    },
+    {
+        "Name": "Vector_B",
+        "Backend": "Vector",
+        "Serial": "101"
+    },
+    {
+        "Name": "Vector_C",
+        "Backend": "Vector",
+        "Serial": "102"
+    }
+]

@@ -1,0 +1,65 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "PowerShell | Validate configuration offline",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Validate"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell x86 | Enumerate physical channels",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Enumerate -Configuration Release"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell | Validate Template for TBOX",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Validate -Workflow Template -Ecu TBOX"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell x86 | Read TBOX VIN (hardware)",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Run -Workflow Template -Ecu TBOX -Configuration Release"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Native x86 | Debug channel enumeration (hardware)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${env:WINDIR}\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe",
+            "args": [
+                "-NoLogo",
+                "-NoProfile",
+                "-File",
+                "${workspaceFolder}/Application/UdsClient.ps1",
+                "-Mode",
+                "Enumerate",
+                "-Configuration",
+                "Debug"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "preLaunchTask": "Build x86 Debug + tests",
+            "symbolSearchPath": "${workspaceFolder}/DL/export/x86/Debug"
+        }
+    ]
+}

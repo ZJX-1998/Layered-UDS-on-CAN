@@ -1,0 +1,11 @@
+﻿set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples/$<CONFIG>")
+add_executable(uds_example main.c)
+target_link_libraries(uds_example PRIVATE UDS)
+
+if(TARGET UDS_stage_examples)
+    add_dependencies(uds_example UDS_stage_examples)
+endif()
+if(BUILD_TESTING)
+    add_test(NAME uds_example_smoke COMMAND uds_example)
+    set_tests_properties(uds_example_smoke PROPERTIES TIMEOUT 30)
+endif()

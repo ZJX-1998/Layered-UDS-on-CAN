@@ -1,0 +1,67 @@
+CAN ISO-TP V9.1.0 — Refactor validation (ABI 10)
+Baseline ISO_TP_Optimized_V9.zip SHA256 e342655ac2fcb51c0bcf8848e42b3581d526f8684bfda8fc23c767e71ed702e5
+Host: Linux x86_64 GCC 14.2.0.
+
+PASS: 140 core function bodies equivalent to V9 after tokenizing, ignoring
+comments/whitespace and normalizing private helper prefixes.
+All original functions are present exactly once in the eight C modules
+or the shared inline header. The intentional version/calling convention
+changes are outside the protocol logic. See logs/body_equivalence.log.
+This comparison is not a proof of machine-code/performance equivalence.
+
+PASS: Actual 14 public ABI structure layouts, member sizes/offsets and opaque
+object sizes/alignments equal V9 on this Linux host in FD and Classic-only
+builds (version/ABI values intentionally differ). logs/layout_equivalence.log.
+
+PASS: GCC regression FD and Classic-only:
+  436 PASS records total (432 scenario groups + 4 compile checks).
+  FD 232, Classic-only 204. Strict warning checks, 9 test executables each
+  build, example compilation. All V9 timers, parameter and boundary tests,
+  4095/4096/8192-byte transfers, FIFO/confirmation/cancel/drain, 32 logical
+  channels and 64 segmented full-duplex transfers + 32 functional SFs.
+  Enhanced fuzz harness: 600,000 events over six seeds in the two builds.
+  logs/gcc.log.
+
+PASS: AddressSanitizer + UndefinedBehaviorSanitizer:
+  Same 436 PASS records in both builds; no error reported.
+  600,000 fuzz events; ASAN_OPTIONS=detect_leaks=0.
+  logs/asan_ubsan.log.
+
+PASS: ThreadSanitizer, both builds:
+  14 concurrent scenario records; no race reported.
+  Multiple producer threads, diagnostic snapshots, native worker and drain.
+  logs/tsan.log.
+
+PASS: Shared library FD and Classic-only:
+  8 public API scenario groups per build (16 total).
+  Exact exported ELF symbol set: 32 public functions, no internal functions
+  or variables. Alias metadata matches the single public header.
+  20 PASS records including 4 checks; logs/shared.log.
+
+PASS: C++17 external consumer (FD and Classic-only), including only the
+public header and linking the shared library; logs/cpp_client.log.
+
+PASS: freestanding GCC x86 stdcall assembly probe:
+  All 32 declared signatures' actual i386 ret stack-byte operands agree
+  with the Win32 alias table. Does not execute a Windows binary.
+  logs/x86_probe.log.
+
+Windows test_dll_exports.c added for CTest when TP_BUILD_SHARED=ON:
+will load the actual DLL and verify all 32 undecorated export names.
+Public API tests link via the DLL import library; callback definitions use TP_CALL.
+
+NOT RUN: CMake/CTest unavailable in this execution environment, VS2022
+Win32/Win64 and PCAN hardware unavailable. The actual MSVC/MinGW DLL
+export table, import lib and runtime calling convention still require native
+Windows validation. No claim of verified Windows DLL or hardware timing.
+No protocol behavior changes intended; no Windows performance comparison.
+
+Reproduce from the project root:
+  python3 tests/verify_v9_logic.py /path/to/V9/can_iso_tp/can_iso_tp.c
+  bash tests/compare_v9_abi.sh /path/to/TP_Optimized_V9
+  python3 tests/check_exports.py --x86-probe
+  bash tests/run_gcc_tests.sh
+  ASAN_OPTIONS=detect_leaks=0 bash tests/run_gcc_tests.sh --sanitizers
+  bash tests/run_tsan_tests.sh
+  bash tests/run_shared_tests.sh
+  bash tests/run_cpp_client_test.sh

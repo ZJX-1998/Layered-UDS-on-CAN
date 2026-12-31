@@ -1,0 +1,7 @@
+﻿set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples/$<CONFIG>")
+add_executable(dl_example dl_example.c)
+target_include_directories(dl_example PRIVATE "${DL_ROOT}/export" "${TP_INCLUDE_DIR}")
+target_compile_definitions(dl_example PRIVATE DL_STATIC _WIN32_WINNT=0x0602)
+if(MSVC)
+    target_compile_options(dl_example PRIVATE /utf-8)
+endif()

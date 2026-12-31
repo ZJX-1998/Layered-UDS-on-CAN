@@ -1,0 +1,96 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug - PCAN",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/x86-tests/examples/Debug/dl_example.exe",
+            "args": [
+                "${workspaceFolder}/DL/export/x86/Debug/DL_Peak.dll"
+            ],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": true,
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug - Vector",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/x86-tests/examples/Debug/dl_example.exe",
+            "args": [
+                "${workspaceFolder}/DL/export/x86/Debug/DL_Vector.dll"
+            ],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": true,
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug - Kvaser",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/x86-tests/examples/Debug/dl_example.exe",
+            "args": [
+                "${workspaceFolder}/DL/export/x86/Debug/DL_Kvaser.dll"
+            ],
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": true,
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug - ControlCAN",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/x86-tests/examples/Debug/dl_example.exe",
+            "args": [
+                "${workspaceFolder}/DL/export/x86/Debug/DL_ControlCAN.dll",
+                "4",
+                "0"
+            ],
+            "cwd": "${workspaceFolder}/DL/ControlCAN/lib_Device",
+            "stopAtEntry": true,
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "PowerShell x86 | 检查配置文件",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Validate -Configuration Debug"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell x86 | 枚举物理通道",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Enumerate  -Backend Vector,Peak,Kvaser -Configuration Debug"
+                // "-Mode Enumerate -Configuration Debug"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell x86 | 运行Template流程",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Run -Workflow Template -Ecu BCM,ABS,TBOX -Configuration Debug"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "PowerShell x86 | 运行BcmFlash流程",
+            "type": "PowerShell",
+            "request": "launch",
+            "script": "${workspaceFolder}/Application/UdsClient.ps1",
+            "args": [
+                "-Mode Run -Workflow BcmFlash -ShowTransferData -NoFileLog -Configuration Debug"
+            ],
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

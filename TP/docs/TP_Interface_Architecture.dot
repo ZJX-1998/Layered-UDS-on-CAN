@@ -1,0 +1,93 @@
+digraph TP_Interface_Architecture {
+  graph [rankdir=TB, bgcolor="#F8FAFC", pad="0.24", nodesep="0.5", ranksep="0.46", splines=polyline,
+    fontname="Noto Sans CJK SC", fontcolor="#13263D", fontsize=23, labelloc=t,
+    label="CAN ISO-TP V9.1  |  上位机分层与公开接口  (ABI 10)"];
+  node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#CBD5E1", fontname="Noto Sans CJK SC", fontsize=13, margin="0.17,0.12", fontcolor="#13263D", penwidth=1.25];
+  edge [fontname="Noto Sans CJK SC", fontsize=11, color="#64748B", arrowsize=0.8, penwidth=1.5, fontcolor="#334155"];
+
+  app [fillcolor="#DBEAFE", color="#3B82F6", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>PowerShell / UDS Client / 刷写应用</B></TD></TR>
+      <TR><TD>UDS SID · P2/P2* · S3 · NRC 0x78 · TesterPresent</TD></TR>
+      <TR><TD>业务流程与会话管理，独立于 TP DLL</TD></TR>
+    </TABLE>>];
+
+  subgraph cluster_tp {
+    label="TP DLL  |  can_iso_tp.h · 32 个公开函数"; labeljust=l;
+    fontname="Noto Sans CJK SC"; fontsize=17; fontcolor="#0F766E"; color="#0D9488"; penwidth=2; style="rounded,filled"; fillcolor="#F0FDFA";
+    nreq [fillcolor="#FFFFFF", label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>N_USData 请求接口</B></TD></TR>
+        <TR><TD ALIGN="LEFT">can_iso_tp_manager_N_USData_request()</TD></TR>
+        <TR><TD ALIGN="LEFT">can_iso_tp_N_USData_request()</TD></TR>
+        <TR><TD ALIGN="LEFT">abort_tx() / abort_rx() / manager_abort_all()</TD></TR>
+      </TABLE>>];
+    ncb [fillcolor="#FFFFFF", label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>上层回调 · tp_callback_config_t</B></TD></TR>
+        <TR><TD ALIGN="LEFT">N_USData_confirm  —  TX 最终结果</TD></TR>
+        <TR><TD ALIGN="LEFT">N_USData_indication  —  RX 完整负载</TD></TR>
+        <TR><TD ALIGN="LEFT">N_USData_FF_indication / report_error</TD></TR>
+        <TR><TD ALIGN="LEFT">rx_ready / print_debug</TD></TR>
+      </TABLE>>];
+    mgmt [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>配置 / 生命周期 / 状态</B></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="11">以下函数名省略 can_iso_tp_ 前缀</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">get_abi_info / get_abi_layout / init_defaults</TD></TR>
+        <TR><TD ALIGN="LEFT">manager_create_in_storage / manager_add_channel_in_storage</TD></TR>
+        <TR><TD ALIGN="LEFT">manager_process / manager_get_next_deadline_us</TD></TR>
+        <TR><TD ALIGN="LEFT">get_timing_stats / manager_get_diagnostics</TD></TR>
+        <TR><TD ALIGN="LEFT">manager_request_stop / manager_dl_quiesced / manager_destroy</TD></TR>
+      </TABLE>>];
+    engine [fillcolor="#CCFBF1", color="#0D9488", penwidth=2, label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="4">
+        <TR><TD><B>ISO-TP Manager  ·  每条 CAN 总线一个</B></TD></TR>
+        <TR><TD>事件 FIFO  ·  通道路由  ·  单事件 Owner  ·  优先级调度</TD></TR>
+        <TR><TD>多个独立 Link：物理 TX / 物理 RX / 功能 SF TX</TD></TR>
+        <TR><TD>N_As / N_Ar / N_Bs / N_Br / N_Cs / N_Cr / BS / STmin / WFTmax</TD></TR>
+      </TABLE>>];
+    dlreq [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>DL 发送回调 · tp_l_data_request_fn</B></TD></TR>
+        <TR><TD>L_Data_request(link, frame, token, deadline_us)</TD></TR>
+        <TR><TD>TP_DL_OK / BUSY / ERROR / EXPIRED</TD></TR>
+      </TABLE>>];
+    dlin [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>DL 上行接口</B></TD></TR>
+        <TR><TD>can_iso_tp_manager_L_Data_indication[_at]()</TD></TR>
+        <TR><TD>can_iso_tp_manager_L_Data_confirm[_at]()</TD></TR>
+        <TR><TD>亦提供 link 级接口；确认携带原 frame 与 token</TD></TR>
+      </TABLE>>];
+    platform [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>平台回调 · can_iso_tp_manager_init_t</B></TD></TR>
+        <TR><TD>get_time_us(user_context)</TD></TR>
+        <TR><TD>wake_worker(user_context)</TD></TR>
+        <TR><TD>例程：tp_pc_worker.c（DLL 外）</TD></TR>
+      </TABLE>>];
+    {rank=same; nreq; ncb}
+    {rank=same; mgmt; engine; platform}
+    {rank=same; dlreq; dlin}
+    nreq -> engine [label="  接纳事件",color="#0F766E"];
+    engine -> ncb [label="  最终回调",color="#0F766E"];
+    mgmt -> engine [label="配置 / 调度",dir=both,arrowsize=0.65];
+    engine -> platform [label="时钟 / 唤醒"];
+    engine -> dlreq [color="#0F766E"];
+    dlin -> engine [label="确认 / RX",color="#0F766E"];
+  }
+
+  adapter [fillcolor="#FEF3C7",color="#D97706",label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>DL Adapter + PCAN / ZLG / Vector DLL</B>（独立工程）</TD></TR>
+      <TR><TD>tp_can_frame_t ↔ CAN 驱动帧；维护实际发送确认与 Token 的关联</TD></TR>
+      <TR><TD>CAN 设备打开 / 关闭 / 位率 / 实际收发</TD></TR>
+    </TABLE>>];
+  bus [fillcolor="#E2E8F0", color="#94A3B8", label="CAN / CAN FD 总线   ↔   ECU A / ECU B / ECU N"];
+  app -> nreq [label=" N-SDU 请求",color="#2563EB"];
+  ncb -> app [label=" N-SDU 回调",color="#2563EB"];
+  dlreq -> adapter [label=" 帧发送",color="#B45309"];
+  adapter -> dlin [label=" 实际 RX / TX 确认",color="#B45309"];
+  adapter -> bus [dir=both,color="#475569"];
+}

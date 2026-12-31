@@ -1,0 +1,5 @@
+﻿# Keep local firmware, supplier algorithms and associated data out of the public repository.
+*
+!.gitignore
+!BCM/
+!BCM/README.md

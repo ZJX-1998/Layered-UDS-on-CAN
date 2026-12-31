@@ -1,0 +1,103 @@
+digraph TP_Core_Architecture {
+  graph [rankdir=TB, bgcolor="#F8FAFC", pad="0.24", nodesep="0.40", ranksep="0.60", splines=polyline,
+    fontname="Noto Sans CJK SC", fontcolor="#13263D", fontsize=23, labelloc=t,
+    label="CAN ISO-TP V9.1  |  核心模块与事件处理路径"];
+  node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#CBD5E1", fontname="Noto Sans CJK SC", fontsize=13,
+    margin="0.15,0.11", fontcolor="#13263D", penwidth=1.25];
+  edge [fontname="Noto Sans CJK SC", fontsize=11, color="#64748B", arrowsize=0.8, penwidth=1.4, fontcolor="#334155"];
+  public [fillcolor="#DBEAFE",color="#3B82F6",label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>can_iso_tp.h</B>  ·  公开 ABI / TP_API / TP_CALL</TD></TR>
+      <TR><TD>32 个公共函数，9 个可注册的回调类型，公开结构 / 常量</TD></TR>
+    </TABLE>>];
+  api [fillcolor="#E0F2FE",color="#0284C7",label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>can_iso_tp.c</B></TD></TR>
+      <TR><TD>参数校验 / 路由 / 注册 / 生命周期 / 公共服务</TD></TR>
+      <TR><TD>manager process / N_USData / L_Data / stop</TD></TR>
+    </TABLE>>];
+  abi [label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>tp_abi.c</B></TD></TR>
+      <TR><TD>ABI 版本 / 对象大小与对齐</TD></TR>
+      <TR><TD>成员偏移 / 配置容量查询</TD></TR>
+    </TABLE>>];
+  subgraph cluster_protocol {
+    label="单 Event Owner · 每条总线独立 Manager"; labeljust=l;
+    fontname="Noto Sans CJK SC"; fontsize=17; fontcolor="#0F766E"; color="#0D9488"; penwidth=2; style="rounded,filled"; fillcolor="#F0FDFA";
+    mgr [fillcolor="#CCFBF1",color="#0D9488",label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="4">
+        <TR><TD><B>tp_manager.c</B></TD></TR>
+        <TR><TD>入队校验 / FIFO / 单 Owner / Timer / 公平调度</TD></TR>
+        <TR><TD>确认分发 / 停机 / 快照 / 故障恢复</TD></TR>
+      </TABLE>>];
+    tx [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_tx.c</B>  ·  物理 TX</TD></TR>
+        <TR><TD>SF / FF / CF · FC 解析</TD></TR>
+        <TR><TD>N_As / N_Bs / N_Cs</TD></TR>
+        <TR><TD>BS / STmin</TD></TR>
+      </TABLE>>];
+    fun [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_tx.c</B>  ·  功能 TX</TD></TR>
+        <TR><TD>独立 SF 发送状态机</TD></TR>
+        <TR><TD>独立 N_As 与发送预算</TD></TR>
+      </TABLE>>];
+    rx [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_rx.c</B>  ·  物理 RX</TD></TR>
+        <TR><TD>SF / FF / CF 重组 · FC 发送</TD></TR>
+        <TR><TD>N_Ar / N_Br / N_Cr</TD></TR>
+        <TR><TD>BS / STmin / N_WFTmax</TD></TR>
+      </TABLE>>];
+    dl [fillcolor="#FEF3C7",color="#D97706",label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_dl.c</B></TD></TR>
+        <TR><TD>发送受理 / Token / deadline / 确认义务</TD></TR>
+        <TR><TD>默认 608 个登记项 · 取消后保留 Token</TD></TR>
+      </TABLE>>];
+    frame [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_frame.c</B></TD></TR>
+        <TR><TD>CAN DLC / PCI / SF / FF / CF</TD></TR>
+        <TR><TD>长度 / padding 编解码校验</TD></TR>
+        <TR><TD>TX / RX 共用</TD></TR>
+      </TABLE>>];
+    timing [label=<
+      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+        <TR><TD><B>tp_time.c</B></TD></TR>
+        <TR><TD>单调时钟 / STmin 转换</TD></TR>
+        <TR><TD>Timer 统计 / 错误详情</TD></TR>
+        <TR><TD>Manager / TX / RX / DL 共用</TD></TR>
+      </TABLE>>];
+    {rank=same;tx;fun;rx}
+    {rank=same;frame;dl;timing}
+    mgr -> tx [label="物理 TX",color="#0F766E"];
+    mgr -> fun [label="功能 SF",color="#0F766E"];
+    mgr -> rx [label="物理 RX",color="#0F766E"];
+    tx -> dl [color="#B45309"]; fun -> dl [color="#B45309"]; rx -> dl [label="FC",color="#B45309"];
+    tx -> frame [style=dashed,color="#94A3B8",label="编解码"]; rx -> timing [style=dashed,color="#94A3B8",label="时间/统计"];
+  }
+  private [label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>can_iso_tp_private.h</B></TD></TR>
+      <TR><TD>Manager / Link / Physical / 事件 / 状态</TD></TR>
+      <TR><TD>can_iso_tp_internal.h：模块间契约与内联帮助函数</TD></TR>
+    </TABLE>>];
+  lock [label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
+      <TR><TD><B>tp_lock.c / tp_lock.h</B></TD></TR>
+      <TR><TD>Windows SRWLOCK / POSIX Mutex / MCU port</TD></TR>
+      <TR><TD>保护事件准入 / Token / 时钟 / 快照</TD></TR>
+    </TABLE>>];
+  lower [fillcolor="#FEF3C7",color="#D97706",label="DL Adapter（库外）  ·  L_Data_request 回调 / L_Data_indication & confirm"];
+  public -> api [color="#2563EB"]; public -> abi [color="#2563EB"];
+  {rank=same;api;abi}
+  api -> mgr [label="tp_manager_enqueue_event()",color="#0F766E"];
+  dl -> lower [label="驱动回调",color="#B45309"];
+  lower -> api [label="反馈 RX / 确认",constraint=false,color="#B45309"];
+  subgraph cluster_shared { label="核心共享内部基元（非 DLL 接口）"; labeljust=l; fontname="Noto Sans CJK SC"; color="#94A3B8"; style="rounded,dashed"; {rank=same;private;lock} }
+  lower -> private [style=invis];
+  lower -> lock [style=invis];
+}
