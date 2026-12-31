@@ -1,93 +1,68 @@
-digraph TP_Interface_Architecture {
-  graph [rankdir=TB, bgcolor="#F8FAFC", pad="0.24", nodesep="0.5", ranksep="0.46", splines=polyline,
-    fontname="Noto Sans CJK SC", fontcolor="#13263D", fontsize=23, labelloc=t,
-    label="CAN ISO-TP V9.1  |  上位机分层与公开接口  (ABI 10)"];
-  node [shape=box, style="rounded,filled", fillcolor="#FFFFFF", color="#CBD5E1", fontname="Noto Sans CJK SC", fontsize=13, margin="0.17,0.12", fontcolor="#13263D", penwidth=1.25];
-  edge [fontname="Noto Sans CJK SC", fontsize=11, color="#64748B", arrowsize=0.8, penwidth=1.5, fontcolor="#334155"];
+﻿digraph TP_Interface_Architecture {
+  graph [rankdir=TB, bgcolor="#F6F9FC", pad="0.29", nodesep="0.34",
+         ranksep="0.36", splines=polyline, outputorder=edgesfirst,
+         fontname="Liberation Sans", labelloc=t, labeljust=c, label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
+      <TR><TD><FONT POINT-SIZE="12" COLOR="#0A7268"><B>ISO-TP    /    ABI 10    /    INTERFACE</B></FONT></TD></TR>
+      <TR><TD><FONT POINT-SIZE="26" COLOR="#132F49"><B>From UDS messages to CAN frames</B></FONT></TD></TR>
+      <TR><TD><FONT POINT-SIZE="14" COLOR="#435F76">Each boundary has its own unit of work and completion event.</FONT></TD></TR>
+      <TR><TD HEIGHT="10"></TD></TR>
+    </TABLE>>];
+  node [shape=box, style="rounded,filled", penwidth=1.2, margin="0.14,0.08",
+        fontname="Liberation Sans", fontsize=14];
+  edge [color="#57768B", arrowsize=0.78, penwidth=1.55];
 
-  app [fillcolor="#DBEAFE", color="#3B82F6", label=<
-    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-      <TR><TD><B>PowerShell / UDS Client / 刷写应用</B></TD></TR>
-      <TR><TD>UDS SID · P2/P2* · S3 · NRC 0x78 · TesterPresent</TD></TR>
-      <TR><TD>业务流程与会话管理，独立于 TP DLL</TD></TR>
+  client [width=8.05, color="#163650", fillcolor="#163650", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#FFFFFF" POINT-SIZE="17"><B>Application and UDS client</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#E1EFFA">Service data, response matching, session state and UDS deadlines</FONT></TD></TR>
     </TABLE>>];
 
-  subgraph cluster_tp {
-    label="TP DLL  |  can_iso_tp.h · 32 个公开函数"; labeljust=l;
-    fontname="Noto Sans CJK SC"; fontsize=17; fontcolor="#0F766E"; color="#0D9488"; penwidth=2; style="rounded,filled"; fillcolor="#F0FDFA";
-    nreq [fillcolor="#FFFFFF", label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>N_USData 请求接口</B></TD></TR>
-        <TR><TD ALIGN="LEFT">can_iso_tp_manager_N_USData_request()</TD></TR>
-        <TR><TD ALIGN="LEFT">can_iso_tp_N_USData_request()</TD></TR>
-        <TR><TD ALIGN="LEFT">abort_tx() / abort_rx() / manager_abort_all()</TD></TR>
-      </TABLE>>];
-    ncb [fillcolor="#FFFFFF", label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>上层回调 · tp_callback_config_t</B></TD></TR>
-        <TR><TD ALIGN="LEFT">N_USData_confirm  —  TX 最终结果</TD></TR>
-        <TR><TD ALIGN="LEFT">N_USData_indication  —  RX 完整负载</TD></TR>
-        <TR><TD ALIGN="LEFT">N_USData_FF_indication / report_error</TD></TR>
-        <TR><TD ALIGN="LEFT">rx_ready / print_debug</TD></TR>
-      </TABLE>>];
-    mgmt [label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>配置 / 生命周期 / 状态</B></TD></TR>
-        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="11">以下函数名省略 can_iso_tp_ 前缀</FONT></TD></TR>
-        <TR><TD ALIGN="LEFT">get_abi_info / get_abi_layout / init_defaults</TD></TR>
-        <TR><TD ALIGN="LEFT">manager_create_in_storage / manager_add_channel_in_storage</TD></TR>
-        <TR><TD ALIGN="LEFT">manager_process / manager_get_next_deadline_us</TD></TR>
-        <TR><TD ALIGN="LEFT">get_timing_stats / manager_get_diagnostics</TD></TR>
-        <TR><TD ALIGN="LEFT">manager_request_stop / manager_dl_quiesced / manager_destroy</TD></TR>
-      </TABLE>>];
-    engine [fillcolor="#CCFBF1", color="#0D9488", penwidth=2, label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="4">
-        <TR><TD><B>ISO-TP Manager  ·  每条 CAN 总线一个</B></TD></TR>
-        <TR><TD>事件 FIFO  ·  通道路由  ·  单事件 Owner  ·  优先级调度</TD></TR>
-        <TR><TD>多个独立 Link：物理 TX / 物理 RX / 功能 SF TX</TD></TR>
-        <TR><TD>N_As / N_Ar / N_Bs / N_Br / N_Cs / N_Cr / BS / STmin / WFTmax</TD></TR>
-      </TABLE>>];
-    dlreq [label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>DL 发送回调 · tp_l_data_request_fn</B></TD></TR>
-        <TR><TD>L_Data_request(link, frame, token, deadline_us)</TD></TR>
-        <TR><TD>TP_DL_OK / BUSY / ERROR / EXPIRED</TD></TR>
-      </TABLE>>];
-    dlin [label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>DL 上行接口</B></TD></TR>
-        <TR><TD>can_iso_tp_manager_L_Data_indication[_at]()</TD></TR>
-        <TR><TD>can_iso_tp_manager_L_Data_confirm[_at]()</TD></TR>
-        <TR><TD>亦提供 link 级接口；确认携带原 frame 与 token</TD></TR>
-      </TABLE>>];
-    platform [label=<
-      <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-        <TR><TD><B>平台回调 · can_iso_tp_manager_init_t</B></TD></TR>
-        <TR><TD>get_time_us(user_context)</TD></TR>
-        <TR><TD>wake_worker(user_context)</TD></TR>
-        <TR><TD>例程：tp_pc_worker.c（DLL 外）</TD></TR>
-      </TABLE>>];
-    {rank=same; nreq; ncb}
-    {rank=same; mgmt; engine; platform}
-    {rank=same; dlreq; dlin}
-    nreq -> engine [label="  接纳事件",color="#0F766E"];
-    engine -> ncb [label="  最终回调",color="#0F766E"];
-    mgmt -> engine [label="配置 / 调度",dir=both,arrowsize=0.65];
-    engine -> platform [label="时钟 / 唤醒"];
-    engine -> dlreq [color="#0F766E"];
-    dlin -> engine [label="确认 / RX",color="#0F766E"];
-  }
-
-  adapter [fillcolor="#FEF3C7",color="#D97706",label=<
-    <TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3">
-      <TR><TD><B>DL Adapter + PCAN / ZLG / Vector DLL</B>（独立工程）</TD></TR>
-      <TR><TD>tp_can_frame_t ↔ CAN 驱动帧；维护实际发送确认与 Token 的关联</TD></TR>
-      <TR><TD>CAN 设备打开 / 关闭 / 位率 / 实际收发</TD></TR>
+  submit [width=3.86, color="#7DA0D6", fillcolor="#E8F0FE", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#214D8A" POINT-SIZE="17"><B>Send a message</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#354F72">N_USData_request</FONT></TD></TR>
+      <TR><TD><FONT COLOR="#354F72">Borrow one complete payload</FONT></TD></TR>
     </TABLE>>];
-  bus [fillcolor="#E2E8F0", color="#94A3B8", label="CAN / CAN FD 总线   ↔   ECU A / ECU B / ECU N"];
-  app -> nreq [label=" N-SDU 请求",color="#2563EB"];
-  ncb -> app [label=" N-SDU 回调",color="#2563EB"];
-  dlreq -> adapter [label=" 帧发送",color="#B45309"];
-  adapter -> dlin [label=" 实际 RX / TX 确认",color="#B45309"];
-  adapter -> bus [dir=both,color="#475569"];
+
+  upper [width=3.86, color="#55AA9B", fillcolor="#E1F6F1", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#08685F" POINT-SIZE="17"><B>Notify the client</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#224D4A">N_USData_confirm / indication</FONT></TD></TR>
+      <TR><TD><FONT COLOR="#224D4A">Signal response start on a valid First Frame</FONT></TD></TR>
+    </TABLE>>];
+
+  tp [width=8.05, color="#A5BCCD", fillcolor="#FFFFFF", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#193958" POINT-SIZE="17"><B>ISO-TP manager    /    one physical bus</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#395871">Route logical links, segment TX and reassemble RX</FONT></TD></TR>
+      <TR><TD><FONT COLOR="#395871">Physical traffic and functional Single Frame TX use separate lanes</FONT></TD></TR>
+    </TABLE>>];
+
+  lower [width=3.86, color="#7DA0D6", fillcolor="#E8F0FE", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#214D8A" POINT-SIZE="17"><B>Submit a frame</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#354F72">L_Data_request</FONT></TD></TR>
+      <TR><TD><FONT COLOR="#354F72">Pass the frame, link and token</FONT></TD></TR>
+    </TABLE>>];
+
+  events [width=3.86, color="#55AA9B", fillcolor="#E1F6F1", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#08685F" POINT-SIZE="17"><B>Receive driver events</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#224D4A">L_Data_confirm / indication</FONT></TD></TR>
+      <TR><TD><FONT COLOR="#224D4A">Confirm each accepted frame exactly once</FONT></TD></TR>
+    </TABLE>>];
+
+  dl [width=8.05, color="#163650", fillcolor="#163650", label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD><FONT COLOR="#FFFFFF" POINT-SIZE="17"><B>Data link and CAN interface</B></FONT></TD></TR>
+      <TR><TD><FONT COLOR="#E1EFFA">Port configuration, native driver I/O and frame timestamps</FONT></TD></TR>
+    </TABLE>>];
+
+  { rank=same; submit; upper; }
+  { rank=same; lower; events; }
+  submit -> upper [style=invis];
+  lower -> events [style=invis];
+  client -> submit -> tp -> lower -> dl [color="#3D71B8"];
+  client -> upper -> tp -> events -> dl [dir=back, color="#168173"];
 }

@@ -1,222 +1,125 @@
-﻿# Software Architecture
+﻿# Software architecture
 
-**CAN diagnostic client** · Windows PowerShell x86 · C# host · Native C libraries
+[Project overview](README.md) · [Application](Application/README.md) · [UDS](UDS/README.md) · [Transport](TP/docs/ARCHITECTURE.md) · [Data link](DL/README.md)
 
-The workflow selects the ECUs and the diagnostic request. The host connects the protocol layers and manages the hardware.
+A **device** is a CAN adapter. A **physical channel** is one port on that adapter. A **link** carries one ISO-TP conversation. A **client** owns a UDS transaction and its timers. Keeping these identities separate lets clients share a bus without sharing request state.
 
-## 1. Software layers
-
-```mermaid
-flowchart TB
-    W["PowerShell · Workflow"] <-->|"Request and result"| H["C# · DiagnosticHost.cs"]
-    H                          <-->|"Complete UDS PDU"| U["UDS · UDS.dll"]
-    U                          <-->|"TP adapter"| T["ISO-TP · ISO_TP.dll"]
-    T                          <-->|"CAN frames"| D["Data link · DL backend"]
-    D                          <--> P["DL_Peak.dll"]
-    D                          <--> V["DL_Vector.dll"]
-    D                          <--> K["DL_Kvaser.dll"]
-    P                          <--> PC["PCANBasic.dll"]
-    V                          <--> XL["vxlapi.dll"]
-    K                          <--> KV["canlib32.dll"]
-    PC                         <--> A["PCAN adapter"]
-    XL                         <--> B["Vector adapter"]
-    KV                         <--> C["Kvaser adapter"]
-    A                          <--> E["Vehicle CAN · ECUs"]
-    B                          <--> E
-    C                          <--> E
-
-    classDef app  fill:#E6F0FF,stroke:#376398,color:#143259
-    classDef lib  fill:#E1F5EF,stroke:#297967,color:#104C40
-    classDef port fill:#F3F5F8,stroke:#748397,color:#23354B
-    class W,H app
-    class U,T,D,P,V,K lib
-    class PC,XL,KV,A,B,C,E port
-```
-
-| Layer       | Responsibility                                                  |
-| ----------- | --------------------------------------------------------------- |
-| Application | Select routes, run the workflow and record each ECU result.     |
-| C# host     | Load DLLs, verify ABI compatibility and bind function pointers. |
-| UDS         | Match replies, manage sessions, timeouts and TesterPresent.     |
-| ISO-TP      | Segment and reassemble PDUs and control frame timing.           |
-| Data link   | Enumerate ports, send CAN frames and deliver receive callbacks. |
-
-The host connects the DLLs at runtime. UDS passes a complete protocol data unit (PDU) to ISO-TP. ISO-TP sends CAN frames through `DL_L_Data_request`. Receive indications and transmit confirmations travel back through callbacks.
-
-## 2. Project layout and build targets
+## Runtime components
 
 ```mermaid
-flowchart TB
-    R["Project root"] --> A["Application/"]
-    R                 --> C["CMakeLists.txt"]
-    A                 --> PS["UdsClient.ps1"]
-    A                 --> CS["DiagnosticHost.cs"]
-    C                 --> U["UDS/"]
-    C                 --> T["TP/"]
-    C                 --> D["DL/"]
-    U                 --> UL["UDS.dll"]
-    T                 --> TL["ISO_TP.dll"]
-    D                 --> DL["DL backends"]
-
-    classDef app fill:#E6F0FF,stroke:#376398,color:#143259
-    classDef lib fill:#E1F5EF,stroke:#297967,color:#104C40
-    class A,PS,CS app
-    class U,T,D,UL,TL,DL lib
+flowchart TD
+    CLI["UdsClient.ps1"] --> R["Profile and workflow selection"]
+    P["Device, channel and ECU profiles"] --> R
+    R -->|Validate| V["Offline checks"]
+    R -->|Enumerate| E["Port discovery"]
+    R -->|Run| W["PowerShell workflow"]
+    E --> D["Selected DL backend"]
+    W --> H["DiagnosticHost.cs"]
+    H --> M["UDS manager and clients"]
+    M <--> A["UDS transport adapter"]
+    A <--> T["ISO-TP manager and links"]
+    T <--> D
+    D <--> B["Vendor runtime and physical CAN port"]
 ```
 
-| Directory                                  | Main contents                                               |
-| ------------------------------------------ | ----------------------------------------------------------- |
-| `Application/config/`                      | Device, channel and ECU profiles                            |
-| `Application/scripts/`                     | Validation, enumeration, registration and workflow dispatch |
-| `Application/workflows/`                   | `TemplateWorkflow.ps1` and custom diagnostic procedures     |
-| `Application/debug/`                       | Enumeration debugger and VS Code launch settings            |
-| `UDS/uds/`, `UDS/port/`                    | Client state machine, worker and TP adapter                 |
-| `TP/can_iso_tp/`, `TP/tp_lock/`            | Transport state machines, timers and locking                |
-| `DL/Common/`                               | Shared channel handling, timing and platform support        |
-| `DL/Peak/`, `DL/Vector/`, `DL/ControlCAN/`, `DL/Kvaser/` | Vendor backends                                             |
+The host loads the libraries, checks binary compatibility and wires the callbacks. Requests move down the stack. TX confirmations, RX indications and failure notifications travel back up. An accepted frame, a completed PDU and a positive UDS response are three different events.
 
-Each native layer exposes headers in `export/` and binaries in `export/x86/Debug/` or `export/x86/Release/`. Each layer has a `tests/` directory. PowerShell compiles the host with `Add-Type` on first use.
+| Boundary             | Contract                                                                                                         | Unit of work                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Workflow to host     | [PowerShell helpers](Application/scripts/UdsDiagnostics.ps1) and [managed bridge](Application/DiagnosticHost.cs) | ECU name, PDU, options and result         |
+| Client to transport  | [UDS API](UDS/export/uds.h) and [ISO-TP adapter](UDS/export/uds_tp_adapter.h)                                    | Endpoint, token and complete service data |
+| Transport to backend | [TP API](TP/export/can_iso_tp.h) and [DL API](DL/export/Data_Link.h)                                             | Frame, timestamp and confirmation token   |
+| Backend to device    | Vendor runtime                                                                                                   | Driver handle and device events           |
 
-## 3. Entry point and execution modes
+## Routing and ownership
+
+In the supplied [profiles](Application/config), four clients share three ports. The [quick start](README.md#quick-start) selects BCM, ABS and TBOX, so it needs only the first two ports. The channel aliases below are independent of physical port numbers.
 
 ```mermaid
-flowchart TB
-    S["UdsClient.ps1"] --> E["Enumerate"]
-    S                  --> V["Validate · default"]
-    S                  --> R["Run"]
-    E                  --> D["Scan DL backends"]
-    D                  --> L["Channels and optional text log"]
-    V                  --> C["Check JSON profiles"]
-    C                  --> O["Routes or errors"]
-    R                  --> P["Validate workflow and routes"]
-    P                  --> B["Open channels and start clients"]
-    B                  --> W["Execute workflow"]
-    W                  --> F["Dispose host and optionally save report"]
-
-    classDef mode fill:#E6F0FF,stroke:#376398,color:#143259
-    classDef out  fill:#E1F5EF,stroke:#297967,color:#104C40
-    class E,V,R mode
-    class L,O,F out
+flowchart LR
+    A["BCM client"] --> L1["Physical link A"]
+    B["ABS client"] --> L2["Physical link B"]
+    C["TBOX client"] --> L3["Physical link C"]
+    D["ICM client"] --> L4["Physical link D"]
+    L1 --> P["Vector1"]
+    L2 --> P
+    L3 --> Q["Vector2"]
+    L4 --> R["Vector3"]
+    P --> X["Vector_A"]
+    Q --> Y["Vector_B"]
+    R --> Z["Vector_C"]
 ```
 
-- **Transfer display** is selected by the flash module. By default it asks `Invoke-UdsExchange` to print the request and any reply only if the exchange fails. `-ShowTransferData` enables normal per-block TX/RX. `Write-FlashProgress` starts below each accepted `74` and counts acknowledged bytes across the image. It refreshes the last row with a carriage return. For verbose and failed transfers the flash module forwards each host message between clearing and restoring that row. Redirected standard output gets one progress summary per segment. The journal fields remain unchanged.
-- **File logging** defaults to enabled. `-NoFileLog` disables the Run report and Enumerate trace at the entry point. Console output stays active. In this mode the transaction journal retains only the latest batch.
-- **Enumerate** uses DL alone. It also supports `DL_ControlCAN.dll` with `ControlCAN.dll`.
-- **Validate** runs offline. Supplying `-Workflow` adds checks for required ECUs and PDU capacity.
-- **Run** requires `-Workflow`. The host checks every required port for a unique match before opening any channel. The entry script saves the journal as JSON.
+- Each selected port owns a DL channel, a TP manager, a UDS transport adapter and a UDS manager.
+- Each ECU has a separate client and physical link. A functional transmit path may be shared by clients on the same channel using the same functional address.
+- A functional request has one selected response owner in the host. Other ECUs can still observe the broadcast.
+- The batch helper submits all selected clients before waiting for their results. The driver and the physical bus determine actual wire order.
 
-| PowerShell module             | Task                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| `ConfigurationValidation.ps1` | Check profiles and merge per-ECU settings.              |
-| `ChannelEnumeration.ps1`      | Scan the requested backends.                            |
-| `ChannelMatching.ps1`         | Resolve aliases, serial numbers and port labels.        |
-| `WorkflowManager.ps1`         | Check the workflow definition and select targets.       |
-| `DiagnosticRegistration.ps1`  | Register backends, channels and clients. Save JSON.     |
-| `UdsDiagnostics.ps1`          | Submit a batch, collect replies and update the journal. |
+## Startup and shutdown
 
-A workflow exposes `Invoke-<Name>Workflow($Clients, [string[]]$EcuNames, $Journal)`.
-Flash workflows also inherit a validated in-memory package from the dispatcher.
+| Mode      | What the host creates                                                   | Where it stops                       |
+| --------- | ----------------------------------------------------------------------- | ------------------------------------ |
+| Validate  | Configuration snapshot, workflow metadata and any required package plan | Before native diagnostic loading     |
+| Enumerate | Selected data link backends and port descriptions                       | Before protocol registration         |
+| Run       | Validated snapshot, native libraries, channels, links and clients       | After workflow execution and cleanup |
 
-### BCM programming path
+[ConfigurationValidation.ps1](Application/scripts/ConfigurationValidation.ps1) checks references and ranges. [WorkflowManager.ps1](Application/scripts/WorkflowManager.ps1) selects the required clients and channels. [ChannelMatching.ps1](Application/scripts/ChannelMatching.ps1) maps selectors to enumerated ports. [DiagnosticRegistration.ps1](Application/scripts/DiagnosticRegistration.ps1) registers the selected resources and exports reports.
 
-```text
-BcmFlashWorkflow.ps1
-  |-- FileParser/FirmwareParser.ps1   -> S-Record or Intel HEX -> FirmwareImage.Segments
-  |-- Security/SecurityAccess.ps1     -> SecurityAlgorithm.cs  -> x86 supplier DLL
-  |-- Flash/FlashTransfer.ps1         -> erase plan and per-segment transfers
-  +-- UdsDiagnostics.ps1              -> DiagnosticHost.cs
-                                          |-- physical TX and RX
-                                          +-- shared functional TX and concurrent 3E 80
-```
+Preflight requires every selected port to resolve uniquely before opening any of them. During shutdown, stop submissions and drain callbacks before releasing their targets. Keep native libraries loaded while callbacks may still run. The entry script attempts cleanup and report export even after a workflow error.
 
-The workflow owns all five stage transitions. Stage 4 finishes every APP erase before the
-first APP download and includes reset and extended-session re-entry. Stage 5 begins with
-communication restoration. See the [BCM guide](Application/BcmFlash.md) for failure handling.
-
-## 4. Configuration and shared channels
-
-`ecus.json` selects a channel by `PhysicalChannel`. The entry in `physical_channels.json` names a `PhysicalDevice`. Its record in `physical_devices.json` supplies the backend and serial number.
-
-```mermaid
-flowchart TB
-    D["DL_Vector.dll"] --> A["Vector_A · SN 100"]
-    D                  --> B["Vector_B · SN 101"]
-    D                  --> C["Vector_C · SN 102"]
-    A                  --> X["Vector1 · CAN 1"]
-    B                  --> Y["Vector2 · CAN 1"]
-    C                  --> Z["Vector3 · CAN 1"]
-    X                  --> BCM["BCM"]
-    X                  --> ABS["ABS"]
-    Y                  --> TBOX["TBOX"]
-    Z                  --> ICM["ICM"]
-
-    classDef dev fill:#F3F5F8,stroke:#748397,color:#23354B
-    classDef bus fill:#E1F5EF,stroke:#297967,color:#104C40
-    classDef ecu fill:#E6F0FF,stroke:#376398,color:#143259
-    class A,B,C dev
-    class D,X,Y,Z bus
-    class BCM,ABS,TBOX,ICM ecu
-```
-
-**Supplied profiles** · One backend, three physical channels and four ECU clients. Only selected routes are opened.
-
-| ECU  | Physical channel | Request ID   | Response ID  | Functional ID |
-| ---- | ---------------- | ------------ | ------------ | ------------- |
-| BCM  | Vector1          | `0x7C1`      | `0x7C2`      | `0x7DF`       |
-| ABS  | Vector1          | `0x18DA0BF9` | `0x18DAF90B` | `0x18DBFFF9`  |
-| TBOX | Vector2          | `0x7C3`      | `0x7C4`      | `0x7DF`       |
-| ICM  | Vector3          | `0x7C5`      | `0x7C6`      | `0x7DF`       |
-
-## 5. Inside one physical channel
-
-**Vector1** · Each ECU has a dedicated UDS client and physical TP link. The two clients share one UDS worker, one TP adapter and one pair of protocol managers.
-
-```mermaid
-flowchart TB
-    U["UDS manager · one worker"] --> B["BCM client"]
-    U                             --> A["ABS client"]
-    B                             --> X["UDS to TP adapter"]
-    A                             --> X
-    X                             --> L["BCM physical link"]
-    X                             --> M["ABS physical link"]
-    L                             --> T["ISO-TP manager"]
-    M                             --> T
-    T                             --> D["DL channel · Vector1"]
-
-    classDef shared fill:#E1F5EF,stroke:#297967,color:#104C40
-    classDef single fill:#E6F0FF,stroke:#376398,color:#143259
-    class U,X,T,D shared
-    class B,A,L,M single
-```
-
-The adapter maps each client endpoint to its TP link. With explicit functional requests or `KeepAlive = 2`, clients on the same channel also share one functional link per functional ID. The supplied profiles default to disabled keep-alive. A flash selection enables mode 2 in its own snapshot.
-
-## 6. Request and response
-
-**Example** · The template reads a 17-byte VIN from TBOX over classic CAN. The 20-byte positive response uses one First Frame and two Consecutive Frames (CF).
+## One physical request
 
 ```mermaid
 sequenceDiagram
-    participant H as Workflow + host
-    participant U as UDS
+    participant W as Workflow
+    participant U as UDS client
     participant T as ISO-TP
-    participant D as DL
-    participant E as TBOX
-
-    H->>U: Submit 22 F1 90
-    U->>T: Request PDU
-    T->>D: Single Frame
-    D->>E: 0x7C3 · Request
-    E-->>D: 0x7C4 · First Frame
-    D-->>T: First 6 bytes
-    T->>D: Flow Control
-    D->>E: 0x7C3 · Continue
-    E-->>D: 0x7C4 · CF 1
-    D-->>T: Next 7 bytes
-    E-->>D: 0x7C4 · CF 2
-    D-->>T: Last 7 bytes
-    T-->>U: 62 F1 90 + VIN
-    U-->>H: WaitForResult returns
+    participant D as Data link
+    participant E as ECU
+    W->>U: Submit request PDU
+    U->>T: Send on physical endpoint
+    T->>D: Submit frame
+    D->>E: CAN frame
+    D-->>T: Confirm transmission
+    T-->>U: Confirm complete request
+    E-->>D: First Frame
+    D-->>T: Indicate frame
+    T-->>U: Indicate response start
+    T->>D: Request Flow Control transmission
+    D->>E: Flow Control
+    E-->>D: Consecutive Frames
+    D-->>T: Indicate frames
+    T-->>U: Deliver reassembled response
+    U-->>W: Return result and timing
 ```
 
-`Invoke-UdsBatch` submits every selected request before collecting replies. It records each result in the journal. The workflow checks the response header and length before decoding the VIN.
+This example uses a short request and a multi-frame response. A Single Frame response arrives complete. The [UDS timing guide](UDS/README.md#response-timing) explains how the selected response mode changes the deadline.
+
+## Programming resources
+
+```mermaid
+flowchart TD
+    F["Local driver and application images"] --> P["S-Record or Intel HEX reader"]
+    P --> S["Ordered address segments"]
+    S --> V["Layout validation and erase plan"]
+    V --> W["Programming workflow"]
+    K["Local supplier DLL"] --> G["Security provider"]
+    G --> W
+    W --> X["Flash transfer helpers"]
+    X --> U["UDS exchanges"]
+    W --> U
+    U --> J["Journal and console"]
+```
+
+The parser owns file syntax. Layout checks operate on normalized segments. The workflow owns policy, stage order and recovery decisions. Transfer helpers handle per-segment negotiation, counters and progress. The [BCM guide](Application/workflows/BcmFlash.md) describes the constraints on this workflow.
+
+## Extension points
+
+| Change                     | Start here                                                     | Preserve                                                     |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| Move an ECU to another bus | [Route configuration](Application/README.md#configure-a-route) | ECU name and workflow contract                               |
+| Add a diagnostic procedure | [Workflow guide](Application/README.md#write-a-workflow)       | Complete request PDUs and explicit response checks           |
+| Add a device family        | [Backend contract](DL/README.md#add-a-backend)                 | DL ABI and TX confirmation semantics                         |
+| Port the transport         | [TP internals](TP/docs/ARCHITECTURE.md)                        | Clock epoch, ownership, event ordering and callback lifetime |
+
+Use [offline tests](TESTING.md) for integration changes before any hardware validation.
