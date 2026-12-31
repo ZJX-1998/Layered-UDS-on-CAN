@@ -12,19 +12,33 @@ $snapshot = Select-WorkflowConfiguration (Test-DiagnosticConfiguration (Join-Pat
 if ($snapshot.Issues.Count -or $snapshot.TargetNames.Count -ne 1 -or $snapshot.TargetNames[0] -ne 'BCM' -or
     $snapshot.Clients[0].Parameters.Settings.Uds.KeepAlive -ne 2) { throw 'Invalid flash target or policy.' }
 
-# The PE fixture holds header bytes only. No file is loaded as executable code.
-function New-TestPackage([string]$Root) {
-    $dir = Join-Path $Root 'BCM'
+# [I] Use the same validated workflow metadata as Import-FlashPackage for all fixture paths.
+# Both record formats describe the same RAM driver and two noncontiguous application segments.
+function New-TestPackage([string]$Root,$Definition) {
+    $dir = Join-Path $Root $Definition.RequiredEcus[0]
+    $package = $Definition.FlashPackage
     $null = New-Item -ItemType Directory -Path $dir
-    [IO.File]::WriteAllLines((Join-Path $dir 'fls_ram_drv.s19'),[string[]]@('S3092000000001020304CC','S70500000000FA'))
-    [IO.File]::WriteAllLines((Join-Path $dir 'ApplicationPackage.s19'),[string[]]@('S1051010090AC7','S10510000102E7','S10510020304E1','S9030000FC'))
+    $driver = if ([IO.Path]::GetExtension($package.Driver) -in '.hex','.ihex') {
+        ':020000042000DA',':0400000001020304F2',':00000001FF'
+    } else {
+        'S3092000000001020304CC','S70500000000FA'
+    }
+    $application = if ([IO.Path]::GetExtension($package.Application) -in '.hex','.ihex') {
+        ':02101000090ACB',':021000000102EB',':021002000304E5',':00000001FF'
+    } else {
+        'S1051010090AC7','S10510000102E7','S10510020304E1','S9030000FC'
+    }
+    [IO.File]::WriteAllLines((Join-Path $dir $package.Driver),[string[]]$driver)
+    [IO.File]::WriteAllLines((Join-Path $dir $package.Application),[string[]]$application)
+
+    # The PE fixture holds header bytes only. No file is loaded as executable code.
     $b = [byte[]]::new(1024)
     foreach ($pair in @(@(0,0x5A4D),@(60,128),@(128,0x4550),@(132,0x1014C),@(148,0x200000E0),
             @(152,0x10B),@(244,16),@(248,4096),@(388,4096),@(392,512),@(396,512),@(536,1),@(544,4160),@(576,4192))) {
         [BitConverter]::GetBytes([int]$pair[1]).CopyTo($b,$pair[0])
     }
     [Text.Encoding]::ASCII.GetBytes('GenerateKeyEx').CopyTo($b,608)
-    [IO.File]::WriteAllBytes((Join-Path $dir 'templete.dll'),$b)
+    [IO.File]::WriteAllBytes((Join-Path $dir $package.Algorithm),$b)
 }
 
 # [I] Scenario sets a deterministic terminal response. No physical CAN ports are created.
@@ -136,7 +150,7 @@ function Test-ProgressOrder($Messages) {
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 try {
-    New-TestPackage $root
+    New-TestPackage $root $info.Definition
     $info.Resources = Import-FlashPackage $root $snapshot $info.Definition
     $images = @{Driver=$info.Resources.Driver; Application=$info.Resources.Application}
     $settings = @{DriverRanges=@('0x20000000-0x20000003'); ApplicationRanges=@('0x1000-0x1011'); EraseUnit=2}

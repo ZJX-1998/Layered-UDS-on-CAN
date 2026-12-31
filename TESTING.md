@@ -6,28 +6,31 @@ Start in the repository root. The default `x86` and `x64` presets build librarie
 
 ## Current verification
 
-The following is a point-in-time result from clean Linux x86-64 builds with GCC/G++ 14.2.0, CMake 3.31.10 and PowerShell 7.4.19. The integrated configurations enabled tests, examples and integration tests. Only the offline checks in this table were verified here.
+These offline results were recorded on 2027-01-01 using clean Linux x86-64 builds with GCC/G++ 14.2.0, CMake 3.31.10 and PowerShell 7.4.19. Both integrated builds enabled tests, examples and integration tests.
 
 | Check                     | Result          | Observation                                                   |
 | ------------------------- | --------------- | ------------------------------------------------------------- |
-| Integrated Debug          | 27 of 28 passed | `workflow_bcm_flash` failed during fixture setup              |
-| Integrated Release        | 27 of 28 passed | Same missing fixture files                                    |
+| Integrated Debug          | 28 of 28 passed | Includes `workflow_bcm_flash`                                 |
+| Integrated Release        | 28 of 28 passed | Includes `workflow_bcm_flash`                                 |
 | Standalone Classic CAN TP | 12 of 12 passed | Separate build with `ISO_TP_CLASSIC_ONLY=ON`                  |
 | Template validation       | Passed          | Three sample clients resolved to two devices and two channels |
+| BCM package renaming      | 3 of 3 passed   | Additional runs in separate copies of the application         |
 
 Windows binaries, Windows PowerShell 5.1, physical adapters, the supplier library, live timing and real ECU programming require separate validation. These results do not establish ISO conformance or authorization for deployment.
 
-### Known BCM fixture mismatch
+### BCM test package
 
-[TestBcmFlash.ps1](Application/tests/TestBcmFlash.ps1) creates a temporary package under three legacy names. The [workflow definition](Application/workflows/BcmFlashWorkflow.ps1) expects different names.
+[TestBcmFlash.ps1](Application/tests/TestBcmFlash.ps1) reads the validated [workflow definition](Application/workflows/BcmFlashWorkflow.ps1). It uses `RequiredEcus[0]` for the temporary directory name and `FlashPackage.Driver`, `FlashPackage.Application` and `FlashPackage.Algorithm` for the three files. Change package names in the workflow only.
 
-| Resource      | Test creates             | Workflow expects  |
-| ------------- | ------------------------ | ----------------- |
-| Driver        | `fls_ram_drv.s19`        | `flashdriver.s19` |
-| Application   | `ApplicationPackage.s19` | `application.s19` |
-| Mock provider | `templete.dll`           | `BCM1.dll`        |
+The test generates each image in the format selected by its extension. The driver and application can use different formats. Both formats describe the same driver and two separate application segments. The mock DLL contains only header data for validation. An in-memory provider handles the simulated requests. No real [BCM package](Application/packages/BCM/README.md) or CAN adapter is needed.
 
-The failure occurs during `Import-FlashPackage`, before the simulated programming scenarios. Installing real firmware will not fix a temporary fixture. Keep production resources out of the tests. A future test change should read file names from the workflow metadata and rerun the full suite. For package installation follow the [package guide](Application/packages/BCM/README.md).
+To repeat the rename check, use a disposable copy of `Application`. Change all three names in the workflow for each case below and run `pwsh -NoProfile -File Application/tests/TestBcmFlash.ps1` from the project root. Leave the test script unchanged. Each run passed all 22 checks.
+
+| Case                   | Driver extension | Application extension | Provider extension |
+| ---------------------- | ---------------- | --------------------- | ------------------ |
+| Renamed S-Record files | `.s19`           | `.s19`                | `.dll`             |
+| Intel HEX files        | `.HEX`           | `.ihex`               | `.dll`             |
+| Mixed formats          | `.srec`          | `.hex`                | `.dll`             |
 
 ## Windows builds
 
@@ -82,18 +85,18 @@ On Linux, `dl_mock_tests` runs the enabled backend checks as one CTest entry. Wi
 
 ### Application checks
 
-| Test                                | What it checks                                                                                                  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `application_validate`              | Complete and invalid offline configurations                                                                     |
-| `application_json_profiles`         | JSON arrays, record counts and schema handling                                                                  |
-| `application_channel_selection`     | Hardware labels, serials and unique selection                                                                   |
-| `application_enumeration_preflight` | Scan summaries, partial failures and preflight decisions                                                        |
-| `application_profile`               | ECU timing and transport values                                                                                 |
-| `application_topology`              | Device and port relationships                                                                                   |
-| `application_workflow_manager`      | Workflow selection, argument guards and response echo                                                           |
-| `workflow_template`                 | Single and multiple VIN responses and invalid replies                                                           |
-| `application_firmware`              | S-Record and Intel HEX decoding and address checks                                                              |
-| `workflow_bcm_flash`                | Intended coverage includes segment order, error paths, progress and reporting. See the fixture limitation above |
+| Test                                | What it checks                                                                         |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `application_validate`              | Complete and invalid offline configurations                                            |
+| `application_json_profiles`         | JSON arrays, record counts and schema handling                                         |
+| `application_channel_selection`     | Hardware labels, serials and unique selection                                          |
+| `application_enumeration_preflight` | Scan summaries, partial failures and preflight decisions                               |
+| `application_profile`               | ECU timing and transport values                                                        |
+| `application_topology`              | Device and port relationships                                                          |
+| `application_workflow_manager`      | Workflow selection, argument guards and response echo                                  |
+| `workflow_template`                 | Single and multiple VIN responses and invalid replies                                  |
+| `application_firmware`              | S-Record and Intel HEX decoding and address checks                                     |
+| `workflow_bcm_flash`                | Workflow-defined package names, segment order, transfer errors, progress and reporting |
 
 Run selected scripts directly from PowerShell when diagnosing a fixture. Use `powershell.exe` in place of `pwsh` on Windows PowerShell 5.1.
 
